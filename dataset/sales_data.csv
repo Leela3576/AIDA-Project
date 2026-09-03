@@ -1,0 +1,6 @@
+﻿order_id,date,product,category,region,quantity,price,revenue
+1001,2026-01-05,Wireless Earbuds Pro,Electronics,North,2,49.99,99.98
+1002,2026-01-07,Smart Fitness Band,Electronics,South,1,42.00,42.00
+1003,2026-01-12,USB-C Fast Charger,Accessories,East,3,19.99,59.97
+1004,2026-01-15,Bluetooth Speaker Mini,Electronics,West,1,39.75,39.75
+1005,2026-01-20,Laptop Sleeve 15",Accessories,North,2,15.50,31.00
