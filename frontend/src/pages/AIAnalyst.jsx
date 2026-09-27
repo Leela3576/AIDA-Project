@@ -1,7 +1,7 @@
 // src/pages/AIAnalyst.jsx
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import { Send, Bot, User } from "lucide-react";
+import { Send, Bot, User, Trash2, Copy, Check } from "lucide-react";
 
 const SUGGESTED_QUESTIONS = [
   "What is total revenue?",
@@ -11,38 +11,131 @@ const SUGGESTED_QUESTIONS = [
   "Predict next month's sales.",
 ];
 
+const STORAGE_KEY = "aida_ai_analyst_history";
+
 export default function AIAnalyst() {
   const [question, setQuestion] = useState("");
-  const [conversation, setConversation] = useState([]);
+  const [conversation, setConversation] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
   const [asking, setAsking] = useState(false);
+  const [datasets, setDatasets] = useState([]);
+  const [selectedDataset, setSelectedDataset] = useState("");
+  const [copiedIndex, setCopiedIndex] = useState(null);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    axios
+      .get("http://127.0.0.1:8000/api/datasets")
+      .then((res) => setDatasets(res.data))
+      .catch(() => setDatasets([]));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(conversation));
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [conversation]);
 
   const askQuestion = async (text) => {
     if (!text.trim() || asking) return;
 
     setQuestion("");
     setAsking(true);
-    setConversation((prev) => [...prev, { role: "user", text }]);
+    const timestamp = new Date().toISOString();
+    setConversation((prev) => [...prev, { role: "user", text, timestamp }]);
 
     try {
-      const res = await axios.post("http://127.0.0.1:8000/api/ai-analyst/ask", { question: text });
-      setConversation((prev) => [...prev, { role: "aida", text: res.data.answer }]);
+      const params = selectedDataset ? `?dataset_id=${selectedDataset}` : "";
+      const res = await axios.post(`http://127.0.0.1:8000/api/ai-analyst/ask${params}`, { question: text });
+      setConversation((prev) => [
+        ...prev,
+        { role: "aida", text: res.data.answer, timestamp: new Date().toISOString() },
+      ]);
     } catch {
       setConversation((prev) => [
         ...prev,
-        { role: "aida", text: "Something went wrong answering that — please try again." },
+        {
+          role: "aida",
+          text: "Something went wrong answering that — please try again.",
+          timestamp: new Date().toISOString(),
+        },
       ]);
     } finally {
       setAsking(false);
     }
   };
 
+  const clearConversation = () => {
+    if (window.confirm("Clear the entire conversation?")) {
+      setConversation([]);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  };
+
+  const copyAnswer = (text, index) => {
+    navigator.clipboard.writeText(text);
+    setCopiedIndex(index);
+    setTimeout(() => setCopiedIndex(null), 1500);
+  };
+
+  const formatTime = (iso) =>
+    new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div>
-        <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>AI Analyst</h1>
-        <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>
-          Ask questions about your business data in plain language.
-        </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
+        <div>
+          <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>AI Analyst</h1>
+          <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>
+            Ask questions about your business data in plain language.
+          </p>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {datasets.length > 0 && (
+            <select
+              value={selectedDataset}
+              onChange={(e) => setSelectedDataset(e.target.value)}
+              style={{
+                padding: "8px 12px",
+                borderRadius: 8,
+                border: "1px solid var(--border-color)",
+                fontSize: 13,
+                background: "var(--bg-card)",
+                color: "var(--text-primary)",
+              }}
+            >
+              <option value="">Latest dataset</option>
+              {datasets.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.filename} ({d.rows} rows)
+                </option>
+              ))}
+            </select>
+          )}
+          {conversation.length > 0 && (
+            <button
+              onClick={clearConversation}
+              title="Clear conversation"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 12px",
+                borderRadius: 8,
+                border: "1px solid var(--border-color)",
+                background: "var(--bg-card)",
+                color: "var(--negative)",
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              <Trash2 size={14} />
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
       {conversation.length === 0 && (
@@ -58,6 +151,7 @@ export default function AIAnalyst() {
                   borderRadius: 20,
                   border: "1px solid var(--border-color)",
                   background: "var(--bg-canvas)",
+                  color: "var(--text-primary)",
                   fontSize: 13,
                   cursor: "pointer",
                 }}
@@ -70,7 +164,7 @@ export default function AIAnalyst() {
       )}
 
       <div className="card" style={{ minHeight: 300, display: "flex", flexDirection: "column" }}>
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, marginBottom: 16 }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, marginBottom: 16, maxHeight: 480, overflowY: "auto" }}>
           {conversation.map((msg, i) => (
             <div
               key={i}
@@ -97,21 +191,54 @@ export default function AIAnalyst() {
               >
                 {msg.role === "user" ? <User size={14} /> : <Bot size={14} />}
               </div>
-              <div
-                style={{
-                  fontSize: 14,
-                  padding: "10px 14px",
-                  borderRadius: 10,
-                  background: msg.role === "user" ? "var(--accent-soft)" : "var(--bg-canvas)",
-                }}
-              >
-                {msg.text}
+              <div>
+                <div
+                  style={{
+                    fontSize: 14,
+                    padding: "10px 14px",
+                    borderRadius: 10,
+                    background: msg.role === "user" ? "var(--accent-soft)" : "var(--bg-canvas)",
+                    color: "var(--text-primary)",
+                    position: "relative",
+                  }}
+                >
+                  {msg.text}
+                  {msg.role === "aida" && (
+                    <button
+                      onClick={() => copyAnswer(msg.text, i)}
+                      title="Copy answer"
+                      style={{
+                        marginLeft: 8,
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        verticalAlign: "middle",
+                        color: "var(--text-secondary)",
+                      }}
+                    >
+                      {copiedIndex === i ? <Check size={13} color="var(--positive)" /> : <Copy size={13} />}
+                    </button>
+                  )}
+                </div>
+                {msg.timestamp && (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: "var(--text-secondary)",
+                      marginTop: 4,
+                      textAlign: msg.role === "user" ? "right" : "left",
+                    }}
+                  >
+                    {formatTime(msg.timestamp)}
+                  </div>
+                )}
               </div>
             </div>
           ))}
           {asking && (
             <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>AIDA is thinking...</div>
           )}
+          <div ref={bottomRef} />
         </div>
 
         <div style={{ display: "flex", gap: 8 }}>
@@ -127,6 +254,8 @@ export default function AIAnalyst() {
               border: "1px solid var(--border-color)",
               fontSize: 14,
               outline: "none",
+              background: "var(--bg-card)",
+              color: "var(--text-primary)",
             }}
           />
           <button

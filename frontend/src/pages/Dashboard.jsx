@@ -45,9 +45,7 @@ export default function Dashboard() {
     return (
       <div className="card">
         <h3 className="card-title">Welcome to AIDA</h3>
-        <p style={{ color: "var(--text-secondary)", fontSize: 14 }}>
-          {dashboardData.message}
-        </p>
+        <p style={{ color: "var(--text-secondary)", fontSize: 14 }}>{dashboardData.message}</p>
       </div>
     );
   }

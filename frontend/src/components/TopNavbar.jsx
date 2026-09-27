@@ -1,10 +1,10 @@
 // src/components/TopNavbar.jsx
-
+import { useNavigate } from "react-router-dom";
+import { Search, Bell, Upload, LogOut } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { LogOut } from "lucide-react";
-import { Search, Bell, Upload } from "lucide-react";
 
-export default function TopNavbar({ onUploadClick }) {
+export default function TopNavbar() {
+  const navigate = useNavigate();
   const { logout } = useAuth();
 
   return (
@@ -45,7 +45,7 @@ export default function TopNavbar({ onUploadClick }) {
 
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <button
-          onClick={onUploadClick}
+          onClick={() => navigate("/data-management")}
           style={{
             display: "flex",
             alignItems: "center",
@@ -63,14 +63,13 @@ export default function TopNavbar({ onUploadClick }) {
           Upload Data
         </button>
         <Bell size={20} color="var(--text-secondary)" style={{ cursor: "pointer" }} />
-                <button
+        <button
           onClick={logout}
           title="Log out"
           style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center" }}
         >
           <LogOut size={20} color="var(--text-secondary)" />
         </button>
-        
         <div
           style={{
             width: 36,

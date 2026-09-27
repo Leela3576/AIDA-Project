@@ -51,7 +51,7 @@ export default function Sidebar() {
               borderRadius: 8,
               fontSize: 14,
               textDecoration: "none",
-              background: isActive ? "rgba(99,102,241,0.15)" : "transparent",
+              background: isActive ? "rgba(217,119,6,0.15)" : "transparent",
               color: isActive ? "#fff" : "#94A3B8",
             })}
           >

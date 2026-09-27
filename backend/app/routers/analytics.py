@@ -29,17 +29,26 @@ def get_analytics(
 
 @router.get("/api/analytics/compare")
 def get_kpi_comparison(
-    period: str = Query("30d"),  # 7d | 30d | 6m | 1y
+    period: str = Query("30d"),
     dataset_id: int = Query(None),
     db: Session = Depends(get_db),
 ):
     target_id = dataset_id if dataset_id is not None else get_latest_dataset_id(db)
-    today = date.today()
-    days_map = {"7d": 7, "30d": 30, "6m": 182, "1y": 365}
+
+    from app.models.sales_record import SalesRecord
+    latest_row = (
+        db.query(SalesRecord)
+        .filter(SalesRecord.dataset_id == target_id)
+        .order_by(SalesRecord.date.desc())
+        .first()
+    )
+    anchor_date = latest_row.date if latest_row else date.today()
+
+    days_map = {"today": 1, "7d": 7, "30d": 30, "6m": 182, "1y": 365}
     span = days_map.get(period, 30)
 
-    current_start = today - timedelta(days=span)
-    current_end = today
+    current_start = anchor_date - timedelta(days=span)
+    current_end = anchor_date
     previous_start = current_start - timedelta(days=span)
     previous_end = current_start
 
@@ -62,3 +71,18 @@ def get_customer_analytics(dataset_id: int = Query(None), db: Session = Depends(
 def get_inventory_forecast(dataset_id: int = Query(None), db: Session = Depends(get_db)):
     target_id = dataset_id if dataset_id is not None else get_latest_dataset_id(db)
     return forecast_inventory_demand(db, target_id)
+from app.models.dataset import Dataset
+
+@router.get("/api/datasets")
+def list_datasets(db: Session = Depends(get_db)):
+    datasets = db.query(Dataset).order_by(Dataset.id.desc()).all()
+    return [
+        {
+            "id": d.id,
+            "filename": d.filename,
+            "rows": d.rows,
+            "quality_score": d.quality_score,
+            "uploaded_at": d.uploaded_at.isoformat() if d.uploaded_at else None,
+        }
+        for d in datasets
+    ]

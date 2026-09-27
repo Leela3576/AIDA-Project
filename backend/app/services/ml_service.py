@@ -89,6 +89,16 @@ def predict_next_month_revenue(db: Session, dataset_id: int = None) -> dict:
         },
     }
 
+def get_revenue_history(db: Session, dataset_id: int = None) -> list:
+    """Return monthly revenue as a plain list, for charting actual trend alongside the prediction."""
+    monthly = _load_monthly_revenue(db, dataset_id)
+    if monthly.empty:
+        return []
+    return [
+        {"month": str(row["year_month"]), "revenue": round(float(row["revenue"]), 2)}
+        for _, row in monthly.iterrows()
+    ]
+
 
 # ---------------------------------------------------------------------------
 # Anomaly detection (Module 16)
