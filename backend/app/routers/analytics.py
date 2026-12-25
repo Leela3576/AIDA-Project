@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app.database import get_db
 from app.services.analytics_service import (
@@ -36,13 +37,13 @@ def get_kpi_comparison(
     target_id = dataset_id if dataset_id is not None else get_latest_dataset_id(db)
 
     from app.models.sales_record import SalesRecord
-    latest_row = (
-        db.query(SalesRecord)
+
+    # MAX() ignores blank dates, so rows with a missing date can't become the anchor
+    anchor_date = (
+        db.query(func.max(SalesRecord.date))
         .filter(SalesRecord.dataset_id == target_id)
-        .order_by(SalesRecord.date.desc())
-        .first()
-    )
-    anchor_date = latest_row.date if latest_row else date.today()
+        .scalar()
+    ) or date.today()
 
     days_map = {"today": 1, "7d": 7, "30d": 30, "6m": 182, "1y": 365}
     span = days_map.get(period, 30)
